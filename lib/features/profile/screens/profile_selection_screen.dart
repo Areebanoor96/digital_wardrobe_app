@@ -18,18 +18,13 @@ class ProfileSelectionScreen extends ConsumerStatefulWidget {
 
 class _ProfileSelectionScreenState
     extends ConsumerState<ProfileSelectionScreen> {
-  late final PageController _pageController;
+  PageController? _pageController;
   int _currentIndex = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _pageController = PageController(initialPage: 0);
-  }
+  bool _isInitialized = false;
 
   @override
   void dispose() {
-    _pageController.dispose();
+    _pageController?.dispose();
     super.dispose();
   }
 
@@ -44,16 +39,42 @@ class _ProfileSelectionScreenState
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: Navigator.of(context).canPop()
-            ? const BackArrowButton()
+        // Sirf tab back arrow dikhayein jab koi profile pehle se active ho
+        leading: activeMember != null
+            ? BackArrowButton(
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/app');
+            }
+          },
+        )
             : null,
       ),
       body: familyAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stackTrace) => Center(child: Text(error.toString())),
-        data: (List<FamilyMember> members) {
-          if (members.isEmpty) {
+        data: (List<FamilyMember> rawMembers) {
+          if (rawMembers.isEmpty) {
             return const Center(child: Text('No profiles found'));
+          }
+
+          // 1. Reorder members so the currently active profile comes first
+          List<FamilyMember> members = List<FamilyMember>.from(rawMembers);
+          if (activeMember != null) {
+            final int activeIndex = members.indexWhere((m) => m.id == activeMember.id);
+            if (activeIndex != -1) {
+              final FamilyMember currentActive = members.removeAt(activeIndex);
+              members.insert(0, currentActive);
+            }
+          }
+
+          // 2. Initialize PageController once with the active profile at index 0
+          if (!_isInitialized) {
+            _currentIndex = 0;
+            _pageController = PageController(initialPage: 0);
+            _isInitialized = true;
           }
 
           return Column(
@@ -81,7 +102,7 @@ class _ProfileSelectionScreenState
                       icon: const Icon(Icons.chevron_left, size: 32),
                       onPressed: _currentIndex > 0
                           ? () {
-                        _pageController.previousPage(
+                        _pageController?.previousPage(
                           duration: const Duration(milliseconds: 300),
                           curve: Curves.easeInOut,
                         );
@@ -129,7 +150,7 @@ class _ProfileSelectionScreenState
                       icon: const Icon(Icons.chevron_right, size: 32),
                       onPressed: _currentIndex < members.length - 1
                           ? () {
-                        _pageController.nextPage(
+                        _pageController?.nextPage(
                           duration: const Duration(milliseconds: 300),
                           curve: Curves.easeInOut,
                         );

@@ -85,4 +85,33 @@ class AlertsController extends AsyncNotifier<List<Alert>> {
       return repository.fetchAlerts(memberId: selectedMember.id);
     });
   }
+  Future<void> markAllAsRead() async {
+    final FamilyMember? selectedMember = ref.read(selectedFamilyMemberProvider);
+    if (selectedMember == null) {
+      return;
+    }
+
+    final AsyncValue<List<Alert>> previous = state;
+    final List<Alert>? current = previous.valueOrNull;
+
+    if (current != null) {
+      final DateTime now = DateTime.now().toUtc();
+      state = AsyncData<List<Alert>>(
+        current
+            .map(
+              (Alert alert) => alert.copyWith(isRead: true, readAt: now),
+        )
+            .toList(),
+      );
+    }
+
+    try {
+      await ref.read(alertsRepositoryProvider).markAllAsRead(
+        memberId: selectedMember.id,
+      );
+    } catch (_) {
+      state = previous;
+      rethrow;
+    }
+  }
 }

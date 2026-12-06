@@ -507,16 +507,49 @@ class AlertsRepository {
     required String memberId,
     required bool enabled,
   }) async {
-    if (!shouldResolveOotdAlert(enabled: enabled)) {
+    final DateTime now = DateTime.now();
+    final DateTime startOfToday = DateTime(now.year, now.month, now.day);
+
+    // 1. If OOTD alerts are disabled, dismiss ALL active OOTD alerts.
+    if (shouldResolveOotdAlert(enabled: enabled)) {
+      await _client
+          .from('alerts')
+          .update(<String, Object?>{
+        'is_dismissed': true,
+        'dismissed_at': now.toUtc().toIso8601String(),
+      })
+          .eq('user_id', userId)
+          .eq('member_id', memberId)
+          .eq('type', 'ootd')
+          .eq('is_dismissed', false);
       return;
     }
 
+
     await _client
         .from('alerts')
-        .update(<String, bool>{'is_dismissed': true})
+        .update(<String, Object?>{
+      'is_dismissed': true,
+      'dismissed_at': now.toUtc().toIso8601String(),
+    })
         .eq('user_id', userId)
         .eq('member_id', memberId)
         .eq('type', 'ootd')
+        .eq('is_dismissed', false)
+        .lt('created_at', startOfToday.toUtc().toIso8601String());
+  }
+  Future<void> markAllAsRead({required String memberId}) async {
+    final String userId = _client.auth.currentUser!.id;
+
+    await _client
+        .from('alerts')
+        .update(<String, Object?>{
+      'is_read': true,
+      'read_at': DateTime.now().toUtc().toIso8601String(),
+    })
+        .eq('user_id', userId)
+        .eq('member_id', memberId)
+        .eq('is_read', false)
         .eq('is_dismissed', false);
   }
 }

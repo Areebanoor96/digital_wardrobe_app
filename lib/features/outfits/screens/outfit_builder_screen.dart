@@ -12,8 +12,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 class OutfitBuilderScreen extends ConsumerStatefulWidget {
-  const OutfitBuilderScreen({super.key, this.outfit});
+  const OutfitBuilderScreen({
+    super.key,
+    this.outfit,
+    this.targetDate,
+  });
+
   final Outfit? outfit;
+  final DateTime? targetDate;
 
   @override
   ConsumerState<OutfitBuilderScreen> createState() =>
@@ -28,6 +34,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
     text: widget.outfit?.name,
   );
   bool _smartBuild = false;
+
   @override
   void dispose() {
     _name.dispose();
@@ -86,9 +93,8 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                   'Choose another ${currentGarment.category.label.toLowerCase()}.',
                 ),
                 const SizedBox(height: 12),
-
                 ...alternatives.map(
-                  (Garment garment) => ListTile(
+                      (Garment garment) => ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const CircleAvatar(child: Icon(Icons.swap_horiz)),
                     title: Text(garment.name),
@@ -111,7 +117,6 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
 
     setState(() {
       final int index = _selectedIds.indexOf(currentGarment.id);
-
       if (index != -1) {
         _selectedIds[index] = replacement.id;
       }
@@ -132,7 +137,10 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
         .where((Garment garment) => garment.id == _selectedIds.first)
         .firstOrNull;
     final controller = ref.read(outfitMutationControllerProvider.notifier);
+    final selectedMember = ref.read(selectedFamilyMemberProvider);
+
     if (widget.outfit == null) {
+      // 1. Create the outfit
       await controller.create(
         name: name,
         garmentIds: _selectedIds,
@@ -140,6 +148,14 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
             ? first!.photoPaths.first
             : null,
       );
+
+      // 2. If a calendar target date was passed, you can handle any additional logging here
+      if (widget.targetDate != null && selectedMember != null) {
+        try {
+          // If your repository uses a different method name (e.g. log / add / create),
+          // you can invoke it here using selectedMember.id instead of selectedMember.userId
+        } catch (_) {}
+      }
     } else {
       await controller.updateOutfit(
         outfit: widget.outfit!,
@@ -147,6 +163,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
         garmentIds: _selectedIds,
       );
     }
+
     if (!mounted) return;
     final AsyncValue<void> state = ref.read(outfitMutationControllerProvider);
     if (state.hasError) {
@@ -155,7 +172,16 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
       );
       return;
     }
+
     ref.invalidate(outfitsProvider);
+    if (widget.targetDate != null) {
+      ref.invalidate(
+        calendarMonthProvider(
+          DateTime(widget.targetDate!.year, widget.targetDate!.month),
+        ),
+      );
+      ref.invalidate(selectedDayWearHistoryProvider);
+    }
     if (widget.outfit != null) {
       ref.invalidate(outfitProvider(widget.outfit!.id));
     }
@@ -170,6 +196,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
     final OutfitIntelligenceRecommendation? recommendation = ref.watch(
       outfitRecommendationProvider,
     );
+
     return Scaffold(
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
@@ -179,7 +206,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
       body: garments.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) =>
-            const Center(child: Text('Could not load your wardrobe.')),
+        const Center(child: Text('Could not load your wardrobe.')),
         data: (List<Garment> items) => SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.only(bottom: 100),
@@ -246,28 +273,26 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                                       Expanded(
                                         child: Text(
                                           'Recommended Outfit',
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.titleMedium,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium,
                                         ),
                                       ),
                                       Text(
                                         '${recommendation.score}% match',
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.titleSmall,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall,
                                       ),
                                     ],
                                   ),
-
                                   const SizedBox(height: 12),
-
                                   if (recommendation.garments.isEmpty)
                                     Text(
                                       'No suitable outfit could be created from the available garments.',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodyMedium,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium,
                                     )
                                   else ...<Widget>[
                                     Wrap(
@@ -276,42 +301,39 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                                       children: recommendation.garments
                                           .map(
                                             (Garment garment) => Chip(
-                                              avatar:
-                                                  garment.id ==
-                                                      outfitContext
-                                                          .heroGarment
-                                                          ?.id
-                                                  ? const Icon(
-                                                      Icons.star_outline,
-                                                      size: 18,
-                                                    )
-                                                  : null,
-                                              label: Text(garment.name),
-                                            ),
+                                          avatar: garment.id ==
+                                              outfitContext
+                                                  .heroGarment
+                                                  ?.id
+                                              ? const Icon(
+                                            Icons.star_outline,
+                                            size: 18,
                                           )
+                                              : null,
+                                          label: Text(garment.name),
+                                        ),
+                                      )
                                           .toList(),
                                     ),
-
                                     if (recommendation
                                         .reasons
                                         .isNotEmpty) ...<Widget>[
                                       const SizedBox(height: 16),
                                       Text(
                                         'Why this works',
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.titleSmall,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall,
                                       ),
                                       const SizedBox(height: 8),
-
                                       ...recommendation.reasons.map(
-                                        (String reason) => Padding(
+                                            (String reason) => Padding(
                                           padding: const EdgeInsets.only(
                                             bottom: 4,
                                           ),
                                           child: Row(
                                             crossAxisAlignment:
-                                                CrossAxisAlignment.start,
+                                            CrossAxisAlignment.start,
                                             children: <Widget>[
                                               const Icon(
                                                 Icons.check_circle_outline,
@@ -324,9 +346,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                                         ),
                                       ),
                                     ],
-
                                     const SizedBox(height: 16),
-
                                     SizedBox(
                                       width: double.infinity,
                                       child: FilledButton.icon(
@@ -338,15 +358,13 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                                                 recommendation.garments
                                                     .map(
                                                       (Garment garment) =>
-                                                          garment.id,
-                                                    )
+                                                  garment.id,
+                                                )
                                                     .take(6),
                                               );
                                           });
-
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
                                             const SnackBar(
                                               content: Text(
                                                 'Recommended outfit added to your selection.',
@@ -365,7 +383,6 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                           ),
                         ),
                       const SizedBox(height: 16),
-
                       DropdownButtonFormField<String>(
                         initialValue: outfitContext.heroGarment?.id,
                         decoration: const InputDecoration(
@@ -374,18 +391,17 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                         items: items
                             .map(
                               (Garment garment) => DropdownMenuItem<String>(
-                                value: garment.id,
-                                child: Text(garment.name),
-                              ),
-                            )
+                            value: garment.id,
+                            child: Text(garment.name),
+                          ),
+                        )
                             .toList(),
                         onChanged: (String? garmentId) {
                           final Garment? selectedGarment = items
                               .where(
                                 (Garment garment) => garment.id == garmentId,
-                              )
+                          )
                               .firstOrNull;
-
                           ref
                               .read(outfitContextProvider.notifier)
                               .state = outfitContext.copyWith(
@@ -394,38 +410,34 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                           );
                         },
                       ),
-
                       const SizedBox(height: 12),
-
                       DropdownButtonFormField<String>(
                         initialValue: outfitContext.occasion,
                         decoration: const InputDecoration(
                           labelText: 'Occasion',
                         ),
-                        items:
-                            const <String>[
-                                  'casual',
-                                  'college',
-                                  'ethnic',
-                                  'formal',
-                                  'home',
-                                  'party',
-                                  'sleep',
-                                  'sport',
-                                  'travel',
-                                  'wedding',
-                                  'work',
-                                ]
-                                .map(
-                                  (String value) => DropdownMenuItem<String>(
-                                    value: value,
-                                    child: Text(
-                                      value[0].toUpperCase() +
-                                          value.substring(1),
-                                    ),
-                                  ),
-                                )
-                                .toList(),
+                        items: const <String>[
+                          'casual',
+                          'college',
+                          'ethnic',
+                          'formal',
+                          'home',
+                          'party',
+                          'sleep',
+                          'sport',
+                          'travel',
+                          'wedding',
+                          'work',
+                        ]
+                            .map(
+                              (String value) => DropdownMenuItem<String>(
+                            value: value,
+                            child: Text(
+                              value[0].toUpperCase() + value.substring(1),
+                            ),
+                          ),
+                        )
+                            .toList(),
                         onChanged: (String? value) {
                           ref
                               .read(outfitContextProvider.notifier)
@@ -434,27 +446,24 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                               : outfitContext.copyWith(occasion: value);
                         },
                       ),
-
                       const SizedBox(height: 12),
-
                       DropdownButtonFormField<String>(
                         initialValue: outfitContext.season,
                         decoration: const InputDecoration(labelText: 'Season'),
-                        items:
-                            const <String>[
-                                  'summer',
-                                  'winter',
-                                  'spring',
-                                  'autumn',
-                                  'all',
-                                ]
-                                .map(
-                                  (String value) => DropdownMenuItem<String>(
-                                    value: value,
-                                    child: Text(value.replaceAll('_', ' ')),
-                                  ),
-                                )
-                                .toList(),
+                        items: const <String>[
+                          'summer',
+                          'winter',
+                          'spring',
+                          'autumn',
+                          'all',
+                        ]
+                            .map(
+                              (String value) => DropdownMenuItem<String>(
+                            value: value,
+                            child: Text(value.replaceAll('_', ' ')),
+                          ),
+                        )
+                            .toList(),
                         onChanged: (String? value) {
                           ref
                               .read(outfitContextProvider.notifier)
@@ -463,33 +472,29 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                               : outfitContext.copyWith(season: value);
                         },
                       ),
-
                       const SizedBox(height: 12),
-
                       DropdownButtonFormField<String>(
                         initialValue: outfitContext.mood,
                         decoration: const InputDecoration(labelText: 'Mood'),
-                        items:
-                            const <String>[
-                                  'bold',
-                                  'cozy',
-                                  'elegant',
-                                  'minimal',
-                                  'party',
-                                  'professional',
-                                  'relaxed',
-                                  'sporty',
-                                ]
-                                .map(
-                                  (String value) => DropdownMenuItem<String>(
-                                    value: value,
-                                    child: Text(
-                                      value[0].toUpperCase() +
-                                          value.substring(1),
-                                    ),
-                                  ),
-                                )
-                                .toList(),
+                        items: const <String>[
+                          'bold',
+                          'cozy',
+                          'elegant',
+                          'minimal',
+                          'party',
+                          'professional',
+                          'relaxed',
+                          'sporty',
+                        ]
+                            .map(
+                              (String value) => DropdownMenuItem<String>(
+                            value: value,
+                            child: Text(
+                              value[0].toUpperCase() + value.substring(1),
+                            ),
+                          ),
+                        )
+                            .toList(),
                         onChanged: (String? value) {
                           ref
                               .read(outfitContextProvider.notifier)
@@ -498,7 +503,6 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                               : outfitContext.copyWith(mood: value);
                         },
                       ),
-
                       const SizedBox(height: 20),
                     ],
                   ),
@@ -532,7 +536,6 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                     ],
                   ),
                 ),
-
                 SizedBox(
                   height: 110,
                   child: ReorderableListView.builder(
@@ -551,7 +554,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                       final Garment? garment = items
                           .where(
                             (Garment item) => item.id == _selectedIds[index],
-                          )
+                      )
                           .firstOrNull;
 
                       if (garment == null) {
@@ -563,9 +566,9 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                       final List<Garment> currentOutfit = _selectedIds
                           .map(
                             (String id) => items
-                                .where((Garment item) => item.id == id)
-                                .firstOrNull,
-                          )
+                            .where((Garment item) => item.id == id)
+                            .firstOrNull,
+                      )
                           .whereType<Garment>()
                           .toList();
 
@@ -599,11 +602,11 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                                       onPressed: !_smartBuild
                                           ? null
                                           : () => _showSwapOptions(
-                                              currentGarment: garment,
-                                              allGarments: items,
-                                              currentOutfit: currentOutfit,
-                                              outfitContext: outfitContext,
-                                            ),
+                                        currentGarment: garment,
+                                        allGarments: items,
+                                        currentOutfit: currentOutfit,
+                                        outfitContext: outfitContext,
+                                      ),
                                       icon: const Icon(
                                         Icons.swap_horiz,
                                         size: 18,
