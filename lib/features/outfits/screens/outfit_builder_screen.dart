@@ -2,6 +2,8 @@ import 'package:digital_wardrobe_app/core/providers/app_providers.dart';
 import 'package:digital_wardrobe_app/core/widgets/back_arrow_button.dart';
 import 'package:digital_wardrobe_app/data/models/garment.dart';
 import 'package:digital_wardrobe_app/data/models/outfit.dart';
+import 'package:digital_wardrobe_app/features/calendar/providers/planned_outfits_provider.dart';
+import 'package:digital_wardrobe_app/features/ootd/providers/ootd_provider.dart';
 import 'package:digital_wardrobe_app/features/outfits/models/outfit_context.dart';
 import 'package:digital_wardrobe_app/features/outfits/models/outfit_intelligence_recommendation.dart';
 import 'package:digital_wardrobe_app/features/outfits/providers/outfit_intelligence_provider.dart';
@@ -9,17 +11,28 @@ import 'package:digital_wardrobe_app/features/outfits/services/outfit_intelligen
 import 'package:digital_wardrobe_app/features/wardrobe/widgets/garment_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+
+class OutfitBuilderArgs {
+  const OutfitBuilderArgs({
+    this.targetDate,
+    this.initialSmartBuild = false,
+  });
+
+  final DateTime? targetDate;
+  final bool initialSmartBuild;
+}
 
 class OutfitBuilderScreen extends ConsumerStatefulWidget {
   const OutfitBuilderScreen({
     super.key,
     this.outfit,
     this.targetDate,
+    this.initialSmartBuild = false,
   });
 
   final Outfit? outfit;
   final DateTime? targetDate;
+  final bool initialSmartBuild;
 
   @override
   ConsumerState<OutfitBuilderScreen> createState() =>
@@ -33,7 +46,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
   late final TextEditingController _name = TextEditingController(
     text: widget.outfit?.name,
   );
-  bool _smartBuild = false;
+  late bool _smartBuild = widget.initialSmartBuild;
 
   @override
   void dispose() {
@@ -130,32 +143,32 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
       );
       return;
     }
-    final String name = _name.text.trim().isEmpty
-        ? 'Untitled outfit'
-        : _name.text.trim();
-    final Garment? first = garments
-        .where((Garment garment) => garment.id == _selectedIds.first)
-        .firstOrNull;
-    final controller = ref.read(outfitMutationControllerProvider.notifier);
-    final selectedMember = ref.read(selectedFamilyMemberProvider);
 
+    final List<Garment> selectedGarments = _selectedIds
+        .map(
+          (String id) =>
+              garments.where((Garment garment) => garment.id == id).firstOrNull,
+        )
+        .whereType<Garment>()
+        .toList();
+
+    final String name = _name.text.trim().isEmpty
+        ? (selectedGarments.isEmpty
+            ? 'Untitled outfit'
+            : buildDefaultOotdTitle(selectedGarments))
+        : _name.text.trim();
+    final Garment? first = selectedGarments.firstOrNull;
+    final controller = ref.read(outfitMutationControllerProvider.notifier);
+
+    Outfit? createdOutfit;
     if (widget.outfit == null) {
-      // 1. Create the outfit
-      await controller.create(
+      createdOutfit = await controller.create(
         name: name,
         garmentIds: _selectedIds,
         coverPhotoUrl: first?.photoPaths.isEmpty == false
             ? first!.photoPaths.first
             : null,
       );
-
-      // 2. If a calendar target date was passed, you can handle any additional logging here
-      if (widget.targetDate != null && selectedMember != null) {
-        try {
-          // If your repository uses a different method name (e.g. log / add / create),
-          // you can invoke it here using selectedMember.id instead of selectedMember.userId
-        } catch (_) {}
-      }
     } else {
       await controller.updateOutfit(
         outfit: widget.outfit!,
@@ -166,27 +179,50 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
 
     if (!mounted) return;
     final AsyncValue<void> state = ref.read(outfitMutationControllerProvider);
-    if (state.hasError) {
+    if (state.hasError || (widget.outfit == null && createdOutfit == null)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not save this outfit.')),
       );
       return;
     }
 
-    ref.invalidate(outfitsProvider);
-    if (widget.targetDate != null) {
+    if (widget.targetDate != null && createdOutfit != null) {
+      final DateTime target = normalizeCalendarDate(widget.targetDate!);
+      await ref
+          .read(plannedOutfitsProvider.notifier)
+          .assignOutfit(date: target, outfitId: createdOutfit.id);
+      ref.read(selectedCalendarDayProvider.notifier).state = target;
       ref.invalidate(
-        calendarMonthProvider(
-          DateTime(widget.targetDate!.year, widget.targetDate!.month),
-        ),
+        calendarMonthProvider(DateTime(target.year, target.month)),
       );
       ref.invalidate(selectedDayWearHistoryProvider);
     }
+
+    ref.invalidate(outfitsProvider);
     if (widget.outfit != null) {
       ref.invalidate(outfitProvider(widget.outfit!.id));
     }
-    context.pop();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.targetDate != null
+                ? 'Outfit saved and planned for ${_formatDate(widget.targetDate!)}.'
+                : 'Outfit saved.',
+          ),
+        ),
+      );
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop(createdOutfit);
+    }
   }
+
+  String _formatDate(DateTime date) =>
+      '${date.day.toString().padLeft(2, '0')}/'
+      '${date.month.toString().padLeft(2, '0')}/${date.year}';
 
   @override
   Widget build(BuildContext context) {
@@ -212,6 +248,39 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
           padding: const EdgeInsets.only(bottom: 100),
           child: Column(
             children: <Widget>[
+              if (widget.targetDate != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0F4EC),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        const Icon(
+                          Icons.calendar_today_outlined,
+                          size: 16,
+                          color: Color(0xFF4A5D4E),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Planning outfit for ${_formatDate(widget.targetDate!)}',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: const Color(0xFF1C1C1E),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.all(20),
                 child: TextField(
@@ -244,7 +313,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
               ),
               if (_smartBuild)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
@@ -257,10 +326,9 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                         'Choose one garment, then add occasion, season and mood.',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      if (_smartBuild && recommendation != null)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: Card(
+                      if (recommendation != null) ...<Widget>[
+                        const SizedBox(height: 12),
+                        Card(
                             child: Padding(
                               padding: const EdgeInsets.all(16),
                               child: Column(
@@ -381,7 +449,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                               ),
                             ),
                           ),
-                        ),
+                      ],
                       const SizedBox(height: 16),
                       DropdownButtonFormField<String>(
                         initialValue: outfitContext.heroGarment?.id,
@@ -537,7 +605,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                   ),
                 ),
                 SizedBox(
-                  height: 110,
+                  height: 122,
                   child: ReorderableListView.builder(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 20),

@@ -1,3 +1,4 @@
+import 'package:digital_wardrobe_app/core/theme/app_typography.dart';
 import 'package:digital_wardrobe_app/data/models/garment.dart';
 import 'package:digital_wardrobe_app/data/models/outfit.dart';
 import 'package:flutter/material.dart';
@@ -43,15 +44,15 @@ class OutfitCard extends StatelessWidget {
                         outfit.name?.isNotEmpty == true
                             ? outfit.name!
                             : 'Untitled outfit',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.2,
+                        style: AppTypography.cardTitle(context).copyWith(
+                          fontSize: 15,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         '${outfit.garmentIds.length} garments • Created ${_formatDate(outfit.createdAt)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
+                        style: AppTypography.label(
+                          context,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -73,11 +74,14 @@ class OutfitCard extends StatelessWidget {
                           outfit.lastWornDate == null
                               ? 'Not worn yet'
                               : 'Worn ${_formatDate(outfit.lastWornDate)}',
-                          style: theme.textTheme.labelSmall?.copyWith(
+                          style: AppTypography.label(
+                            context,
                             color: outfit.lastWornDate == null
                                 ? theme.colorScheme.onSurfaceVariant
                                 : theme.colorScheme.primary,
-                            fontWeight: FontWeight.w500,
+                          ).copyWith(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),

@@ -3,6 +3,7 @@ import 'package:digital_wardrobe_app/core/providers/theme_provider.dart';
 import 'package:digital_wardrobe_app/core/services/profile_session_service.dart';
 import 'package:digital_wardrobe_app/core/services/supabase_service.dart';
 import 'package:digital_wardrobe_app/core/services/theme_preference_service.dart';
+import 'package:digital_wardrobe_app/core/theme/app_typography.dart';
 import 'package:digital_wardrobe_app/core/widgets/back_arrow_button.dart';
 import 'package:digital_wardrobe_app/data/models/family_member.dart';
 import 'package:digital_wardrobe_app/data/models/profile.dart';
@@ -41,7 +42,10 @@ class ProfileScreen extends ConsumerWidget {
         leading: canNavigateBack
             ? BackArrowButton(onPressed: onNavigateBack)
             : null,
-        title: const Text('Profile'),
+        title: Text(
+          'Profile',
+          style: AppTypography.screenTitle(context),
+        ),
       ),
       body: profileAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -194,7 +198,10 @@ class ProfileScreen extends ConsumerWidget {
                   }
                 },
                 icon: const Icon(Icons.logout, size: 20),
-                label: const Text('Log Out'),
+                label: Text(
+                  'Log Out',
+                  style: AppTypography.action(context),
+                ),
               ),
               const SizedBox(height: 12),
               Row(
@@ -204,9 +211,9 @@ class ProfileScreen extends ConsumerWidget {
                     onPressed: () => _confirmDeactivateAccount(context, ref),
                     child: Text(
                       'Deactivate Account',
-                      style: TextStyle(
+                      style: AppTypography.action(
+                        context,
                         color: Theme.of(context).colorScheme.error,
-                        fontSize: 13,
                       ),
                     ),
                   ),
@@ -220,9 +227,9 @@ class ProfileScreen extends ConsumerWidget {
                     onPressed: () => _confirmDeleteAccount(context, ref),
                     child: Text(
                       'Delete Account',
-                      style: TextStyle(
+                      style: AppTypography.action(
+                        context,
                         color: Theme.of(context).colorScheme.error,
-                        fontSize: 13,
                       ),
                     ),
                   ),
@@ -467,15 +474,17 @@ class _ProfileHeaderCard extends StatelessWidget {
           Text(
             displayName,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+            style: AppTypography.cardTitle(
+              context,
+              color: colors.onSurface,
+            ).copyWith(fontSize: 16, letterSpacing: -0.2),
           ),
           const SizedBox(height: 2),
           Text(
             displaySubTitle,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            style: AppTypography.label(
+              context,
               color: isSubProfile ? colors.primary : colors.onSurfaceVariant,
             ),
           ),
@@ -495,10 +504,9 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       title,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+      style: AppTypography.sectionLabel(
+        context,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.2,
       ),
     );
   }
@@ -511,13 +519,28 @@ class _CardGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: children,
+    final ThemeData theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        listTileTheme: theme.listTileTheme.copyWith(
+          titleTextStyle: AppTypography.action(
+            context,
+            color: theme.colorScheme.onSurface,
+          ),
+          subtitleTextStyle: AppTypography.label(
+            context,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+      child: Material(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: children,
+        ),
       ),
     );
   }

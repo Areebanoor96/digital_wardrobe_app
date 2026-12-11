@@ -39,21 +39,30 @@ class OutfitRepository {
     return outfits.single;
   }
 
-  Future<void> saveOutfit({
+  Future<Outfit> saveOutfit({
     required String memberId,
     required String name,
     required List<String> garmentIds,
     String? occasion,
     String? coverPhotoUrl,
   }) async {
-    await _client.from('outfits').insert(<String, dynamic>{
-      'user_id': _client.auth.currentUser!.id,
-      'member_id': memberId,
-      'name': name,
-      'garment_ids': garmentIds,
-      'occasion': occasion,
-      'cover_photo_url': coverPhotoUrl,
-    });
+    final Map<String, dynamic> row = Map<String, dynamic>.from(
+      await _client
+              .from('outfits')
+              .insert(<String, dynamic>{
+                'user_id': _client.auth.currentUser!.id,
+                'member_id': memberId,
+                'name': name,
+                'garment_ids': garmentIds,
+                'occasion': occasion,
+                'cover_photo_url': coverPhotoUrl,
+              })
+              .select()
+              .single()
+          as Map,
+    );
+
+    return _signCover(Outfit.fromJson(row));
   }
 
   Future<void> updateOutfit(

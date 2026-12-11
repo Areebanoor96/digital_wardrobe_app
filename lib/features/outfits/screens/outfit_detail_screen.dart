@@ -1,4 +1,6 @@
 import 'package:digital_wardrobe_app/core/providers/app_providers.dart';
+import 'package:digital_wardrobe_app/core/theme/app_typography.dart';
+import 'package:digital_wardrobe_app/core/widgets/app_feedback.dart';
 import 'package:digital_wardrobe_app/core/widgets/back_arrow_button.dart';
 import 'package:digital_wardrobe_app/data/models/garment.dart';
 import 'package:digital_wardrobe_app/data/models/outfit.dart';
@@ -26,6 +28,7 @@ class OutfitDetailScreen extends ConsumerWidget {
             body: const Center(child: Text('This outfit could not be loaded.')),
           ),
           data: (Outfit outfit) {
+            final bool wornToday = _isToday(outfit.lastWornDate);
             final List<Garment> items = outfit.garmentIds
                 .map(
                   (String id) => garments.valueOrNull
@@ -87,16 +90,25 @@ class OutfitDetailScreen extends ConsumerWidget {
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.check_circle_outline),
+                        : Icon(
+                            wornToday
+                                ? Icons.check_circle_rounded
+                                : Icons.check_circle_outline,
+                          ),
                     label: Text(
-                      wearState.isLoading ? 'Recording...' : 'Wear Outfit',
+                      wearState.isLoading
+                          ? 'Recording...'
+                          : wornToday
+                          ? 'Worn today'
+                          : 'Wear Outfit',
                     ),
                   ),
                   const SizedBox(height: 28),
                   Text(
                     'Garments',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                    style: AppTypography.sectionLabel(
+                      context,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -123,8 +135,10 @@ class OutfitDetailScreen extends ConsumerWidget {
     await ref.read(wearOutfitControllerProvider.notifier).wearOutfit(outfit);
     if (!context.mounted) return;
     if (ref.read(wearOutfitControllerProvider).hasError) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not record this outfit.')),
+      AppFeedback.show(
+        context,
+        'Could not record this outfit.',
+        success: false,
       );
       return;
     }
@@ -136,9 +150,15 @@ class OutfitDetailScreen extends ConsumerWidget {
       ref.invalidate(garmentProvider(garmentId));
       ref.invalidate(garmentWearHistoryProvider(garmentId));
     }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Outfit wear recorded.')));
+    AppFeedback.wornToday(context);
+  }
+
+  bool _isToday(DateTime? date) {
+    if (date == null) {
+      return false;
+    }
+    final DateTime now = DateTime.now();
+    return date.year == now.year && date.month == now.month && date.day == now.day;
   }
 
   Future<void> _delete(

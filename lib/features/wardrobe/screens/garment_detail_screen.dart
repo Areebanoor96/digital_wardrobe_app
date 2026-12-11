@@ -2,6 +2,7 @@ import 'package:digital_wardrobe_app/core/providers/app_providers.dart';
 import 'package:digital_wardrobe_app/core/theme/app_radius.dart';
 import 'package:digital_wardrobe_app/core/theme/app_spacing.dart';
 import 'package:digital_wardrobe_app/core/widgets/app_empty_state.dart';
+import 'package:digital_wardrobe_app/core/widgets/app_feedback.dart';
 import 'package:digital_wardrobe_app/core/widgets/app_loading_state.dart';
 import 'package:digital_wardrobe_app/core/widgets/back_arrow_button.dart';
 import 'package:digital_wardrobe_app/data/models/family_member.dart';
@@ -391,13 +392,17 @@ class GarmentDetailScreen extends ConsumerWidget {
                                   color: Colors.white,
                                 ),
                               )
-                                  : const Icon(
-                                Icons.check_circle_outline,
+                                  : Icon(
+                                _isToday(garment.lastWornDate)
+                                    ? Icons.check_circle_rounded
+                                    : Icons.check_circle_outline,
                                 size: 18,
                               ),
                               label: Text(
                                 wearState.isLoading
                                     ? 'Recording...'
+                                    : _isToday(garment.lastWornDate)
+                                    ? 'Worn today'
                                     : 'Mark as Worn',
                               ),
                             ),
@@ -510,11 +515,13 @@ class GarmentDetailScreen extends ConsumerWidget {
   }
 
   Future<void> _markAsWorn(BuildContext context, WidgetRef ref) async {
+    DateTime? wornOn;
     final bool? recorded = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) {
         return _WearEntryDialog(
           onSubmit: (_WearEntryData wearEntry) async {
+            wornOn = wearEntry.wornDate;
             await ref
                 .read(wearLogControllerProvider.notifier)
                 .markAsWorn(
@@ -535,9 +542,19 @@ class GarmentDetailScreen extends ConsumerWidget {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Wear Recorded Successfully.')),
+    AppFeedback.show(
+      context,
+      _isToday(wornOn) ? 'Worn today' : 'Wear logged',
+      icon: Icons.check_circle_rounded,
     );
+  }
+
+  bool _isToday(DateTime? date) {
+    if (date == null) {
+      return false;
+    }
+    final DateTime now = DateTime.now();
+    return date.year == now.year && date.month == now.month && date.day == now.day;
   }
 
   Future<void> _deleteWear(

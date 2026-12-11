@@ -1,5 +1,6 @@
 import 'package:digital_wardrobe_app/core/providers/app_providers.dart';
 import 'package:digital_wardrobe_app/core/theme/app_spacing.dart';
+import 'package:digital_wardrobe_app/core/theme/app_typography.dart';
 import 'package:digital_wardrobe_app/core/widgets/app_empty_state.dart';
 import 'package:digital_wardrobe_app/core/widgets/app_loading_state.dart';
 import 'package:digital_wardrobe_app/core/widgets/back_arrow_button.dart';
@@ -73,13 +74,11 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
         leading: widget.canNavigateBack
             ? BackArrowButton(onPressed: widget.onNavigateBack)
             : null,
-        title: const Text(
+        title: Text(
           'My Wardrobe',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 24,
-            letterSpacing: -0.4,
-            color: Color(0xFF1C1C1E),
+          style: AppTypography.screenTitle(
+            context,
+            color: const Color(0xFF1C1C1E),
           ),
         ),
         titleSpacing: AppSpacing.xl,

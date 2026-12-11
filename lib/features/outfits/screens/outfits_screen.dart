@@ -1,7 +1,10 @@
 import 'package:digital_wardrobe_app/core/providers/app_providers.dart';
+import 'package:digital_wardrobe_app/core/theme/app_typography.dart';
+import 'package:digital_wardrobe_app/core/widgets/app_feedback.dart';
 import 'package:digital_wardrobe_app/core/widgets/back_arrow_button.dart';
 import 'package:digital_wardrobe_app/data/models/garment.dart';
 import 'package:digital_wardrobe_app/data/models/outfit.dart';
+import 'package:digital_wardrobe_app/data/models/wear_log.dart';
 import 'package:digital_wardrobe_app/features/calendar/screens/calendar_screen.dart';
 import 'package:digital_wardrobe_app/features/ootd/providers/ootd_provider.dart';
 import 'package:digital_wardrobe_app/features/ootd/services/outfit_recommendation_service.dart';
@@ -28,12 +31,125 @@ class OutfitsScreen extends ConsumerStatefulWidget {
 
 class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
   int _selectedTabIndex = 0;
+  final Set<String> _sessionWornKeys = <String>{};
+
+  bool _isRecommendationSaved(
+    OutfitRecommendation rec,
+    List<Outfit> savedOutfits,
+  ) {
+    if (rec.garments.isEmpty) {
+      return false;
+    }
+    final String key = canonicalOutfitGarmentKey(
+      rec.garments.map((Garment g) => g.id),
+    );
+    return savedOutfits.any(
+      (Outfit o) => canonicalOutfitGarmentKey(o.garmentIds) == key,
+    );
+  }
+
+  bool _isRecommendationWornToday(
+    OutfitRecommendation rec,
+    List<WearLog> recentLogs,
+  ) {
+    if (rec.garments.isEmpty) {
+      return false;
+    }
+    final String key = canonicalOutfitGarmentKey(
+      rec.garments.map((Garment g) => g.id),
+    );
+    if (_sessionWornKeys.contains(key)) {
+      return true;
+    }
+    final DateTime now = DateTime.now();
+    final Set<String> wornTodayIds = recentLogs
+        .where(
+          (WearLog log) =>
+              log.wornDate.year == now.year &&
+              log.wornDate.month == now.month &&
+              log.wornDate.day == now.day,
+        )
+        .map((WearLog log) => log.garmentId)
+        .toSet();
+    return rec.garments.every((Garment g) => wornTodayIds.contains(g.id));
+  }
+
+  List<Outfit> _deduplicateSavedOutfits(List<Outfit> saved) {
+    final Set<String> seenLegacyKeys = <String>{};
+    final Set<String> namedKeys = <String>{
+      for (final Outfit outfit in saved)
+        if (outfit.name != null &&
+            outfit.name!.trim().isNotEmpty &&
+            outfit.name!.trim() != 'OOTD Recommendation')
+          canonicalOutfitGarmentKey(outfit.garmentIds),
+    };
+
+    final List<Outfit> result = <Outfit>[];
+    for (final Outfit outfit in saved) {
+      final bool isLegacyOotd = outfit.name?.trim() == 'OOTD Recommendation';
+      if (isLegacyOotd) {
+        final String key = canonicalOutfitGarmentKey(outfit.garmentIds);
+        if (namedKeys.contains(key) || !seenLegacyKeys.add(key)) {
+          continue;
+        }
+      }
+      result.add(outfit);
+    }
+    return result;
+  }
+
+  Future<void> _handleSaveToggle(OutfitRecommendation current) async {
+    final bool? savedNow = await ref
+        .read(ootdActionControllerProvider.notifier)
+        .toggleSaveOutfit(current.garments);
+    if (!mounted) {
+      return;
+    }
+    if (savedNow == true) {
+      AppFeedback.saved(context);
+    } else if (savedNow == false) {
+      AppFeedback.removed(context);
+    } else {
+      AppFeedback.show(
+        context,
+        'Could not update saved outfit.',
+        success: false,
+      );
+    }
+  }
+
+  Future<void> _handleWear(OutfitRecommendation current) async {
+    final bool ok = await ref
+        .read(ootdActionControllerProvider.notifier)
+        .wearOutfit(current.garments);
+    if (!mounted) {
+      return;
+    }
+    if (ok) {
+      setState(() {
+        _sessionWornKeys.add(
+          canonicalOutfitGarmentKey(
+            current.garments.map((Garment g) => g.id),
+          ),
+        );
+      });
+      AppFeedback.wornToday(context);
+    } else {
+      AppFeedback.show(
+        context,
+        'Could not record wear.',
+        success: false,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final outfits = ref.watch(outfitsProvider);
     final garments = ref.watch(garmentsProvider);
     final ootd = ref.watch(ootdProvider);
+    final recentLogs =
+        ref.watch(recentWearActivityProvider).valueOrNull ?? const <WearLog>[];
     final actionState = ref.watch(ootdActionControllerProvider);
 
     return Scaffold(
@@ -41,27 +157,25 @@ class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
         leading: widget.canNavigateBack
             ? BackArrowButton(onPressed: widget.onNavigateBack)
             : null,
-        title: const Text(
+        title: Text(
           'My Outfits',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 24,
-            letterSpacing: -0.4,
-            color: Color(0xFF1C1C1E),
+          style: AppTypography.screenTitle(
+            context,
+            color: const Color(0xFF1C1C1E),
           ),
         ),
       ),
-      floatingActionButton: (_selectedTabIndex == 1 && ref.watch(selectedCalendarDayProvider) != null)
-          ? null // Hide '+' button when a date is selected in the calendar tab
-          : FloatingActionButton(
-        onPressed: () => context.push('/outfits/new'),
-        tooltip: 'Create outfit',
-        backgroundColor: const Color(0xFF4A5D4E),
-        foregroundColor: Colors.white,
-        elevation: 2,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add, size: 28),
-      ),
+      floatingActionButton: _selectedTabIndex == 0
+          ? FloatingActionButton(
+              onPressed: () => context.push('/outfits/new'),
+              tooltip: 'Create outfit',
+              backgroundColor: const Color(0xFF4A5D4E),
+              foregroundColor: Colors.white,
+              elevation: 2,
+              shape: const CircleBorder(),
+              child: const Icon(Icons.add, size: 28),
+            )
+          : null,
       body: Column(
         children: <Widget>[
           // Top Segmented Switcher (Stylist Suggestions / Outfit Calendar)
@@ -97,11 +211,8 @@ class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
                         alignment: Alignment.center,
                         child: Text(
                           'Stylist Suggestions',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: _selectedTabIndex == 0
-                                ? FontWeight.w600
-                                : FontWeight.w400,
+                          style: AppTypography.action(
+                            context,
                             color: _selectedTabIndex == 0
                                 ? Colors.white
                                 : const Color(0xFF8E8E93),
@@ -124,11 +235,8 @@ class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
                         alignment: Alignment.center,
                         child: Text(
                           'Outfit Calendar',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: _selectedTabIndex == 1
-                                ? FontWeight.w600
-                                : FontWeight.w400,
+                          style: AppTypography.action(
+                            context,
                             color: _selectedTabIndex == 1
                                 ? Colors.white
                                 : const Color(0xFF8E8E93),
@@ -154,7 +262,8 @@ class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
                 actionLabel: 'Retry',
                 onAction: () => ref.invalidate(outfitsProvider),
               ),
-              data: (List<Outfit> saved) {
+              data: (List<Outfit> rawSaved) {
+                final List<Outfit> saved = _deduplicateSavedOutfits(rawSaved);
                 final List<Garment> wardrobe =
                     garments.valueOrNull ?? const <Garment>[];
                 return RefreshIndicator(
@@ -192,18 +301,16 @@ class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
                                   .read(ootdContextProvider.notifier)
                                   .state = value;
                             },
+                            isSaved: (OutfitRecommendation current) =>
+                                _isRecommendationSaved(current, rawSaved),
+                            isWorn: (OutfitRecommendation current) =>
+                                _isRecommendationWornToday(current, recentLogs),
                             onSave: actionState.isLoading
                                 ? null
-                                : (current) => ref
-                                .read(ootdActionControllerProvider
-                                .notifier)
-                                .saveAsOutfit(current.garments),
+                                : _handleSaveToggle,
                             onWear: actionState.isLoading
                                 ? null
-                                : (current) => ref
-                                .read(ootdActionControllerProvider
-                                .notifier)
-                                .wearOutfit(current.garments),
+                                : _handleWear,
                             isSaving: actionState.isLoading,
                             isWearing: actionState.isLoading,
                           ),

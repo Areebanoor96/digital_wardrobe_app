@@ -1,3 +1,4 @@
+import 'package:digital_wardrobe_app/core/theme/app_typography.dart';
 import 'package:digital_wardrobe_app/data/models/family_member.dart';
 import 'package:digital_wardrobe_app/features/profile/widgets/family_member_avatar.dart';
 import 'package:flutter/material.dart';
@@ -35,9 +36,15 @@ class FamilyMemberCard extends StatelessWidget {
           radius: 24,
         ),
 
-        title: Text(member.name),
+        title: Text(
+          member.name,
+          style: AppTypography.action(context),
+        ),
 
-        subtitle: Text(member.relationship.label),
+        subtitle: Text(
+          member.relationship.label,
+          style: AppTypography.label(context),
+        ),
 
         trailing: PopupMenuButton<String>(
           onSelected: (value) {

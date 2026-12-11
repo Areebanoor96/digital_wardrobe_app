@@ -1,8 +1,12 @@
 import 'package:digital_wardrobe_app/core/providers/app_providers.dart';
+import 'package:digital_wardrobe_app/core/widgets/app_feedback.dart';
 import 'package:digital_wardrobe_app/core/widgets/back_arrow_button.dart';
 import 'package:digital_wardrobe_app/data/models/garment.dart';
 import 'package:digital_wardrobe_app/data/models/ootd_recommendation_snapshot.dart';
+import 'package:digital_wardrobe_app/data/models/outfit.dart';
+import 'package:digital_wardrobe_app/data/models/wear_log.dart';
 import 'package:digital_wardrobe_app/features/ootd/providers/ootd_provider.dart';
+import 'package:digital_wardrobe_app/features/ootd/services/outfit_recommendation_service.dart';
 import 'package:digital_wardrobe_app/features/ootd/widgets/ootd_card.dart';
 import 'package:digital_wardrobe_app/features/outfits/models/outfit_context.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +23,10 @@ class OotdRecommendationScreen extends ConsumerWidget {
       ootdRecommendationSnapshotProvider(snapshotId),
     );
     final AsyncValue<void> actionState = ref.watch(ootdActionControllerProvider);
+    final List<Outfit> savedOutfits =
+        ref.watch(outfitsProvider).valueOrNull ?? const <Outfit>[];
+    final List<WearLog> recentLogs =
+        ref.watch(recentWearActivityProvider).valueOrNull ?? const <WearLog>[];
 
     return Scaffold(
       appBar: AppBar(
@@ -50,15 +58,67 @@ class OotdRecommendationScreen extends ConsumerWidget {
               OotdCard(
                 recommendation: restored.recommendation,
                 outfitContext: const OutfitContext(),
+                isSaved: (OutfitRecommendation current) {
+                  if (current.garments.isEmpty) return false;
+                  final String key = canonicalOutfitGarmentKey(
+                    current.garments.map((Garment g) => g.id),
+                  );
+                  return savedOutfits.any(
+                    (Outfit o) =>
+                        canonicalOutfitGarmentKey(o.garmentIds) == key,
+                  );
+                },
+                isWorn: (OutfitRecommendation current) {
+                  if (current.garments.isEmpty) return false;
+                  final DateTime now = DateTime.now();
+                  final Set<String> wornTodayIds = recentLogs
+                      .where(
+                        (WearLog log) =>
+                            log.wornDate.year == now.year &&
+                            log.wornDate.month == now.month &&
+                            log.wornDate.day == now.day,
+                      )
+                      .map((WearLog log) => log.garmentId)
+                      .toSet();
+                  return current.garments.every(
+                    (Garment g) => wornTodayIds.contains(g.id),
+                  );
+                },
                 onSave: canUse && !actionState.isLoading
-                    ? (_) => ref
-                          .read(ootdActionControllerProvider.notifier)
-                          .saveAsOutfit(garments)
+                    ? (_) async {
+                        final bool? savedNow = await ref
+                            .read(ootdActionControllerProvider.notifier)
+                            .toggleSaveOutfit(garments);
+                        if (!context.mounted) return;
+                        if (savedNow == true) {
+                          AppFeedback.saved(context);
+                        } else if (savedNow == false) {
+                          AppFeedback.removed(context);
+                        } else {
+                          AppFeedback.show(
+                            context,
+                            'Could not update saved outfit.',
+                            success: false,
+                          );
+                        }
+                      }
                     : null,
                 onWear: canUse && !actionState.isLoading
-                    ? (_) => ref
-                          .read(ootdActionControllerProvider.notifier)
-                          .wearOutfit(garments)
+                    ? (_) async {
+                        final bool ok = await ref
+                            .read(ootdActionControllerProvider.notifier)
+                            .wearOutfit(garments);
+                        if (!context.mounted) return;
+                        if (ok) {
+                          AppFeedback.wornToday(context);
+                        } else {
+                          AppFeedback.show(
+                            context,
+                            'Could not record wear.',
+                            success: false,
+                          );
+                        }
+                      }
                     : null,
                 isSaving: actionState.isLoading,
                 isWearing: actionState.isLoading,

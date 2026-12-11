@@ -151,7 +151,16 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
       ),
       GoRoute(
         path: '/outfits/new',
-        builder: (_, _) => const OutfitBuilderScreen(),
+        builder: (_, GoRouterState state) {
+          final Object? extra = state.extra;
+          if (extra is OutfitBuilderArgs) {
+            return OutfitBuilderScreen(
+              targetDate: extra.targetDate,
+              initialSmartBuild: extra.initialSmartBuild,
+            );
+          }
+          return const OutfitBuilderScreen();
+        },
       ),
       GoRoute(
         path: '/outfits/:id',

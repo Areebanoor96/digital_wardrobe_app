@@ -383,15 +383,21 @@ ThemeData _build(Palette p, Brightness brightness) {
       contentPadding: AppSpacing.listTile,
     ),
 
-    // --- Snack/bottom: neutral feedback bars ---
+    // --- Snack/bottom: soft warm feedback pill ---
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: brightness == Brightness.light
-          ? const Color(0xFF2B2B3A)
-          : const Color(0xFFE9E9F0),
+      backgroundColor: const Color(0xFFF8F7F2),
+      actionTextColor: AppPalette.primary,
+      contentTextStyle: textTheme.bodyMedium?.copyWith(
+        color: const Color(0xFF1C1C1E),
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.1,
+      ),
       elevation: 0,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(999),
+        side: const BorderSide(color: Color(0xFF3B4D3C)),
       ),
     ),
 

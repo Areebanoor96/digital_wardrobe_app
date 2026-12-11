@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:digital_wardrobe_app/core/providers/app_providers.dart';
 import 'package:digital_wardrobe_app/data/models/garment.dart';
+import 'package:digital_wardrobe_app/data/models/outfit.dart';
 import 'package:digital_wardrobe_app/data/models/wear_log.dart';
 import 'package:digital_wardrobe_app/features/alerts/providers/alerts_provider.dart'
     as alerts;
@@ -116,6 +117,30 @@ final FutureProviderFamily<OutfitRecommendation, DateTime> ootdForDateProvider =
       );
     });
 
+/// Canonical order-independent key for a set of garment IDs.
+String canonicalOutfitGarmentKey(Iterable<String> garmentIds) {
+  final List<String> sorted = garmentIds.toSet().toList()..sort();
+  return sorted.join('|');
+}
+
+/// Generates a concise, readable default title from [garments].
+String buildDefaultOotdTitle(List<Garment> garments) {
+  final List<String> names = garments
+      .map((Garment garment) => garment.name.trim())
+      .where((String name) => name.isNotEmpty)
+      .toList();
+  if (names.isEmpty) {
+    return 'Saved Look';
+  }
+  if (names.length == 1) {
+    return names.first;
+  }
+  if (names.length == 2) {
+    return '${names[0]} + ${names[1]}';
+  }
+  return '${names[0]} + ${names[1]} (+${names.length - 2})';
+}
+
 final ootdActionControllerProvider =
     AutoDisposeAsyncNotifierProvider<OotdActionController, void>(
       OotdActionController.new,
@@ -125,7 +150,13 @@ class OotdActionController extends AutoDisposeAsyncNotifier<void> {
   @override
   FutureOr<void> build() {}
 
-  Future<void> saveAsOutfit(List<Garment> garments, {String? name}) async {
+  /// Toggles saving [garments] as a bookmark in Saved Outfits without creating
+  /// duplicates. Returns `true` when saved, `false` when unsaved, or `null` on
+  /// failure/no-op.
+  Future<bool?> toggleSaveOutfit(
+    List<Garment> garments, {
+    String? name,
+  }) async {
     final selectedMember = ref.read(selectedFamilyMemberProvider);
 
     if (selectedMember == null) {
@@ -133,25 +164,68 @@ class OotdActionController extends AutoDisposeAsyncNotifier<void> {
         StateError('No wardrobe profile is selected.'),
         StackTrace.current,
       );
-      return;
+      return null;
+    }
+
+    if (garments.isEmpty) {
+      return null;
     }
 
     state = const AsyncLoading<void>();
+    bool? savedNow;
 
     state = await AsyncValue.guard(() async {
-      await ref
-          .read(outfitRepositoryProvider)
-          .saveOutfit(
+      final repo = ref.read(outfitRepositoryProvider);
+      final List<Outfit> existing =
+          ref.read(outfitsProvider).valueOrNull ??
+          await repo.fetchOutfits(memberId: selectedMember.id);
+      final List<String> garmentIds =
+          garments.map((Garment garment) => garment.id).toList();
+      final String targetKey = canonicalOutfitGarmentKey(garmentIds);
+
+      final List<Outfit> matches = existing
+          .where(
+            (Outfit outfit) =>
+                canonicalOutfitGarmentKey(outfit.garmentIds) == targetKey,
+          )
+          .toList();
+
+      if (matches.isNotEmpty) {
+        for (final Outfit match in matches) {
+          await repo.deleteOutfit(
+            outfitId: match.id,
             memberId: selectedMember.id,
-            name: name ?? 'OOTD Recommendation',
-            garmentIds: garments.map((Garment garment) => garment.id).toList(),
           );
+        }
+        savedNow = false;
+      } else {
+        final String resolvedName =
+            name != null && name.trim().isNotEmpty
+                ? name.trim()
+                : buildDefaultOotdTitle(garments);
+        final Garment? coverGarment = garments
+            .where((Garment garment) => garment.photoPaths.isNotEmpty)
+            .firstOrNull;
+        await repo.saveOutfit(
+          memberId: selectedMember.id,
+          name: resolvedName,
+          garmentIds: garmentIds,
+          coverPhotoUrl: coverGarment?.photoPaths.first,
+        );
+        savedNow = true;
+      }
 
       ref.invalidate(outfitsProvider);
     });
+
+    return state.hasError ? null : savedNow;
   }
 
-  Future<void> wearOutfit(
+  Future<bool?> saveAsOutfit(List<Garment> garments, {String? name}) {
+    return toggleSaveOutfit(garments, name: name);
+  }
+
+  Future<bool> wearOutfit(
     List<Garment> garments, {
     String eventName = 'OOTD',
     LaundryStatus? laundryStatusAfter,
@@ -164,7 +238,7 @@ class OotdActionController extends AutoDisposeAsyncNotifier<void> {
         StateError('No wardrobe profile is selected.'),
         StackTrace.current,
       );
-      return;
+      return false;
     }
 
     state = const AsyncLoading<void>();
@@ -200,6 +274,8 @@ class OotdActionController extends AutoDisposeAsyncNotifier<void> {
         ref.invalidate(garmentProvider(garment.id));
         ref.invalidate(garmentWearHistoryProvider(garment.id));
       }
+      return true;
     }
+    return false;
   }
 }

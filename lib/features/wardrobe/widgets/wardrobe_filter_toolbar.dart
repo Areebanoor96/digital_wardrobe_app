@@ -1,4 +1,5 @@
 import 'package:digital_wardrobe_app/core/theme/app_spacing.dart';
+import 'package:digital_wardrobe_app/core/theme/app_typography.dart';
 import 'package:digital_wardrobe_app/features/wardrobe/models/wardrobe_filters.dart';
 import 'package:flutter/material.dart';
 
@@ -69,9 +70,8 @@ class WardrobeFilterToolbar extends StatelessWidget {
               alignment: Alignment.center,
               child: Text(
                 isSorted ? 'Sort: ${filters.sortOption.label}' : 'Sort by',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
+                style: AppTypography.action(
+                  context,
                   color: isSorted ? Colors.white : const Color(0xFF636366),
                 ),
               ),
@@ -99,9 +99,8 @@ class WardrobeFilterToolbar extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     'Filter by',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
+                    style: AppTypography.action(
+                      context,
                       color: isFiltered ? Colors.white : const Color(0xFF636366),
                     ),
                   ),

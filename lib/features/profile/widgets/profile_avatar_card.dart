@@ -1,3 +1,4 @@
+import 'package:digital_wardrobe_app/core/theme/app_typography.dart';
 import 'package:digital_wardrobe_app/data/models/family_member.dart';
 import 'package:digital_wardrobe_app/features/profile/widgets/family_member_avatar.dart';
 import 'package:flutter/material.dart';
@@ -40,9 +41,9 @@ class ProfileAvatarCard extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: AppTypography.cardTitle(context).copyWith(
                   fontSize: 16,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
 
@@ -54,7 +55,10 @@ class ProfileAvatarCard extends StatelessWidget {
                     : '${member.relationship.label} · $pieceCount Pieces',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                style: AppTypography.label(
+                  context,
+                  color: Colors.grey.shade600,
+                ),
               ),
             ],
           ),

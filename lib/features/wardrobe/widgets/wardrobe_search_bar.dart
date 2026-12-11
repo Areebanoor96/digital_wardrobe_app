@@ -36,6 +36,8 @@ class WardrobeSearchBar extends StatelessWidget {
         onChanged: onChanged,
         style: const TextStyle(
           fontSize: 14,
+          fontWeight: FontWeight.w500,
+          letterSpacing: -0.1,
           color: Color(0xFF1C1C1E),
         ),
         decoration: InputDecoration(
@@ -45,7 +47,8 @@ class WardrobeSearchBar extends StatelessWidget {
           hintStyle: const TextStyle(
             color: Color(0xFF8E8E93),
             fontSize: 14,
-            fontWeight: FontWeight.w400,
+            fontWeight: FontWeight.w500,
+            letterSpacing: -0.1,
           ),
           prefixIcon: const Icon(
             Icons.search,

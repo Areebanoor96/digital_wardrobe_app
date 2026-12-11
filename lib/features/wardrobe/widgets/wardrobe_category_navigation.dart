@@ -1,3 +1,4 @@
+import 'package:digital_wardrobe_app/core/theme/app_typography.dart';
 import 'package:digital_wardrobe_app/data/models/garment.dart';
 import 'package:digital_wardrobe_app/features/wardrobe/utils/garment_metadata_formatter.dart';
 import 'package:flutter/material.dart';
@@ -77,10 +78,10 @@ class _CategoryChipItem extends StatelessWidget {
         alignment: Alignment.center,
         child: Text(
           label,
-          style: TextStyle(
+          style: AppTypography.chip(
+            context,
+            selected: selected,
             color: selected ? Colors.white : const Color(0xFF8E8E93),
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            fontSize: 13,
           ),
         ),
       ),

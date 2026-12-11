@@ -721,7 +721,7 @@ class OutfitMutationController extends AutoDisposeAsyncNotifier<void> {
   @override
   FutureOr<void> build() {}
 
-  Future<void> create({
+  Future<Outfit?> create({
     required String name,
     required List<String> garmentIds,
     String? coverPhotoUrl,
@@ -733,25 +733,28 @@ class OutfitMutationController extends AutoDisposeAsyncNotifier<void> {
         StateError('No profile selected.'),
         StackTrace.current,
       );
-      return;
+      return null;
     }
 
     state = const AsyncLoading<void>();
+    Outfit? created;
 
-    state = await AsyncValue.guard(
-      () => ref
+    state = await AsyncValue.guard(() async {
+      created = await ref
           .read(outfitRepositoryProvider)
           .saveOutfit(
             memberId: selectedMember.id,
             name: name,
             garmentIds: garmentIds,
             coverPhotoUrl: coverPhotoUrl,
-          ),
-    );
+          );
+    });
 
     if (!state.hasError) {
       ref.invalidate(outfitsProvider);
     }
+
+    return state.hasError ? null : created;
   }
 
   Future<void> updateOutfit({
@@ -821,7 +824,12 @@ class WearOutfitController extends AutoDisposeAsyncNotifier<void> {
   @override
   FutureOr<void> build() {}
 
-  Future<void> wearOutfit(Outfit outfit) async {
+  Future<void> wearOutfit(
+    Outfit outfit, {
+    DateTime? wornDate,
+    String? eventName,
+    String? notes,
+  }) async {
     final FamilyMember? selectedMember = ref.read(selectedFamilyMemberProvider);
 
     if (selectedMember == null) {
@@ -848,6 +856,9 @@ class WearOutfitController extends AutoDisposeAsyncNotifier<void> {
           .wearOutfitAtomically(
         memberId: selectedMember.id,
         outfitId: outfit.id,
+        wornDate: wornDate,
+        eventName: eventName,
+        notes: notes,
         laundryStatusAfter: null,
       );
     });

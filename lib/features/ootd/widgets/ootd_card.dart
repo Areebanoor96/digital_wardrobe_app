@@ -1,3 +1,4 @@
+import 'package:digital_wardrobe_app/core/theme/app_typography.dart';
 import 'package:digital_wardrobe_app/data/models/garment.dart';
 import 'package:digital_wardrobe_app/features/ootd/services/outfit_recommendation_service.dart';
 import 'package:digital_wardrobe_app/features/outfits/models/outfit_context.dart';
@@ -15,6 +16,8 @@ class OotdCard extends StatefulWidget {
     this.onWear,
     this.isSaving = false,
     this.isWearing = false,
+    this.isSaved,
+    this.isWorn,
   });
 
   final OutfitRecommendation recommendation;
@@ -25,6 +28,8 @@ class OotdCard extends StatefulWidget {
   final bool isWearing;
   final OutfitContext outfitContext;
   final ValueChanged<OutfitContext>? onContextChanged;
+  final bool Function(OutfitRecommendation recommendation)? isSaved;
+  final bool Function(OutfitRecommendation recommendation)? isWorn;
 
   @override
   State<OotdCard> createState() => _OotdCardState();
@@ -70,6 +75,8 @@ class _OotdCardState extends State<OotdCard> {
     final ColorScheme colors = theme.colorScheme;
     final List<OutfitRecommendation> pool = _pool;
     final OutfitRecommendation rec = _current;
+    final bool saved = widget.isSaved?.call(rec) ?? false;
+    final bool worn = widget.isWorn?.call(rec) ?? false;
 
     return Container(
       decoration: BoxDecoration(
@@ -85,29 +92,50 @@ class _OotdCardState extends State<OotdCard> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
-                Text(
-                  'Outfit of the day!',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 18,
-                    color: colors.onSurface,
+                Expanded(
+                  child: Text(
+                    'Outfit of the day!',
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 18,
+                      letterSpacing: -0.3,
+                      color: colors.onSurface,
+                    ),
                   ),
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if (rec.score > 0)
-                      _headlinePill(
-                        colors: colors,
-                        theme: theme,
-                        icon: Icons.bolt,
-                        label: '${rec.score}% Match',
-                        background: const Color(0xFF4A5D4E),
-                        foreground: Colors.white,
-                        bold: true,
-                      ),
-                  ],
-                ),
+                if (rec.score > 0 || worn) ...<Widget>[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      alignment: WrapAlignment.end,
+                      children: <Widget>[
+                        if (worn)
+                          _headlinePill(
+                            colors: colors,
+                            theme: theme,
+                            icon: Icons.check_circle_rounded,
+                            label: 'Worn today',
+                            background: const Color(0xFFDCE8CF),
+                            foreground: const Color(0xFF1C1C1E),
+                            bold: true,
+                          ),
+                        if (rec.score > 0)
+                          _headlinePill(
+                            colors: colors,
+                            theme: theme,
+                            icon: Icons.bolt,
+                            label: '${rec.score}% Match',
+                            background: const Color(0xFF4A5D4E),
+                            foreground: Colors.white,
+                            bold: true,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
             if (rec.garments.isNotEmpty)
@@ -184,13 +212,15 @@ class _OotdCardState extends State<OotdCard> {
                           ),
                           child: Text(
                             '${pool[index].label} - ${pool[index].score}%',
-                            style: theme.textTheme.labelMedium?.copyWith(
+                            style: AppTypography.label(
+                              context,
                               color: index == _selectedIndex
                                   ? colors.onPrimary
                                   : colors.onSurfaceVariant,
+                            ).copyWith(
                               fontWeight: index == _selectedIndex
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                             ),
                           ),
                         ),
@@ -205,27 +235,48 @@ class _OotdCardState extends State<OotdCard> {
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         shape: const StadiumBorder(),
-                        side: const BorderSide(color: Color(0xFFE5E4DE)),
-                        backgroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: BorderSide(
+                          color: saved
+                              ? const Color(0xFF4A5D4E)
+                              : const Color(0xFFE5E4DE),
+                        ),
+                        backgroundColor: saved
+                            ? const Color(0xFFF0F4EC)
+                            : Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
                       ),
                       onPressed: widget.isSaving
                           ? null
                           : () => widget.onSave?.call(rec),
                       icon: widget.isSaving
                           ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                        ),
-                      )
-                          : const Icon(Icons.bookmark_outline, size: 18, color: Color(0xFF1C1C1E)),
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(
+                              saved
+                                  ? Icons.bookmark_rounded
+                                  : Icons.bookmark_outline,
+                              size: 18,
+                              color: saved
+                                  ? const Color(0xFF4A5D4E)
+                                  : const Color(0xFF1C1C1E),
+                            ),
                       label: Text(
-                        widget.isSaving ? 'Saving...' : 'Save',
-                        style: const TextStyle(
-                          color: Color(0xFF1C1C1E),
-                          fontWeight: FontWeight.w600,
+                        widget.isSaving
+                            ? 'Saving...'
+                            : saved
+                            ? 'Saved'
+                            : 'Save',
+                        style: AppTypography.action(
+                          context,
+                          color: saved
+                              ? const Color(0xFF4A5D4E)
+                              : const Color(0xFF1C1C1E),
                         ),
                       ),
                     ),
@@ -237,26 +288,39 @@ class _OotdCardState extends State<OotdCard> {
                         shape: const StadiumBorder(),
                         backgroundColor: const Color(0xFF4A5D4E),
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
                       ),
                       onPressed: widget.isWearing
                           ? null
                           : () => widget.onWear?.call(rec),
                       icon: widget.isWearing
                           ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                          : const Icon(Icons.checkroom_outlined, size: 18, color: Colors.white),
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Icon(
+                              worn
+                                  ? Icons.check_circle_outline
+                                  : Icons.checkroom_outlined,
+                              size: 18,
+                              color: Colors.white,
+                            ),
                       label: Text(
-                        widget.isWearing ? 'Wearing...' : 'Wear',
-                        style: const TextStyle(
+                        widget.isWearing
+                            ? 'Wearing...'
+                            : worn
+                            ? 'Worn'
+                            : 'Wear',
+                        style: AppTypography.action(
+                          context,
                           color: Colors.white,
-                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -302,6 +366,7 @@ class _OotdCardState extends State<OotdCard> {
                   : theme.textTheme.labelSmall)
                   ?.copyWith(
                 fontWeight: FontWeight.w700,
+                letterSpacing: -0.1,
                 color: foreground,
               ),
             ),

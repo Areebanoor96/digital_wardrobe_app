@@ -1,4 +1,5 @@
 import 'package:digital_wardrobe_app/data/models/garment.dart';
+import 'package:digital_wardrobe_app/features/ootd/providers/ootd_provider.dart';
 import 'package:digital_wardrobe_app/features/ootd/services/outfit_recommendation_service.dart';
 import 'package:digital_wardrobe_app/features/ootd/widgets/ootd_card.dart';
 import 'package:digital_wardrobe_app/features/outfits/models/outfit_context.dart';
@@ -137,18 +138,10 @@ void main() {
     );
   }
 
-  FilterChip chipOf(WidgetTester tester, String label) {
-    final Finder chipFinder = find.ancestor(
-      of: find.text(label),
-      matching: find.byType(FilterChip),
-    );
-    return tester.widget<FilterChip>(chipFinder.first);
-  }
-
   Widget wrap(Widget child) {
     return MaterialApp(
       home: Scaffold(
-        body: Padding(
+        body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: child,
         ),
@@ -169,16 +162,14 @@ void main() {
     );
 
     expect(find.text('Black Pants'), findsOneWidget);
-    expect(find.text('Best Match 85%'), findsOneWidget);
-    expect(chipOf(tester, 'Best Match 85%').selected, isTrue);
+    expect(find.text('Best Match - 85%'), findsOneWidget);
 
-    await tester.tap(find.text('Stylish Alternative 78%'));
+    await tester.ensureVisible(find.text('Stylish Alternative - 78%'));
+    await tester.tap(find.text('Stylish Alternative - 78%'));
     await tester.pumpAndSettle();
 
     expect(find.text('Beige Chinos'), findsOneWidget);
     expect(find.text('Black Pants'), findsNothing);
-    expect(chipOf(tester, 'Stylish Alternative 78%').selected, isTrue);
-    expect(chipOf(tester, 'Best Match 85%').selected, isFalse);
   });
 
   testWidgets('switching back to Best Match restores the original', (
@@ -193,15 +184,16 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Stylish Alternative 78%'));
+    await tester.ensureVisible(find.text('Stylish Alternative - 78%'));
+    await tester.tap(find.text('Stylish Alternative - 78%'));
     await tester.pumpAndSettle();
     expect(find.text('Black Pants'), findsNothing);
 
-    await tester.tap(find.text('Best Match 85%'));
+    await tester.ensureVisible(find.text('Best Match - 85%'));
+    await tester.tap(find.text('Best Match - 85%'));
     await tester.pumpAndSettle();
 
     expect(find.text('Black Pants'), findsOneWidget);
-    expect(chipOf(tester, 'Best Match 85%').selected, isTrue);
   });
 
   testWidgets('all recommendations remain available after selection', (
@@ -216,15 +208,15 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Something Different 71%'));
+    await tester.ensureVisible(find.text('Something Different - 71%'));
+    await tester.tap(find.text('Something Different - 71%'));
     await tester.pumpAndSettle();
 
     expect(find.text('Blue Dress'), findsOneWidget);
     expect(find.text('Black Flats'), findsOneWidget);
-    expect(find.text('Best Match 85%'), findsOneWidget);
-    expect(find.text('Stylish Alternative 78%'), findsOneWidget);
-    expect(find.text('Something Different 71%'), findsOneWidget);
-    expect(chipOf(tester, 'Something Different 71%').selected, isTrue);
+    expect(find.text('Best Match - 85%'), findsOneWidget);
+    expect(find.text('Stylish Alternative - 78%'), findsOneWidget);
+    expect(find.text('Something Different - 71%'), findsOneWidget);
   });
 
   testWidgets('a new recommendation set resets to its fresh best match', (
@@ -239,7 +231,8 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Something Different 71%'));
+    await tester.ensureVisible(find.text('Something Different - 71%'));
+    await tester.tap(find.text('Something Different - 71%'));
     await tester.pumpAndSettle();
     expect(find.text('Blue Dress'), findsOneWidget);
 
@@ -256,7 +249,6 @@ void main() {
     expect(find.text('Tan Coat'), findsOneWidget);
     expect(find.text('Blue Jeans'), findsOneWidget);
     expect(find.text('Blue Dress'), findsNothing);
-    expect(chipOf(tester, 'Stylish Alternative 86%').selected, isFalse);
   });
 
   testWidgets('refresh button triggers onRefresh', (WidgetTester tester) async {
@@ -294,9 +286,11 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Stylish Alternative 78%'));
+    await tester.ensureVisible(find.text('Stylish Alternative - 78%'));
+    await tester.tap(find.text('Stylish Alternative - 78%'));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));
     await tester.pump();
     expect(saved, isNotNull);
@@ -309,6 +303,7 @@ void main() {
       isNot(contains('pants')),
     );
 
+    await tester.ensureVisible(find.text('Wear'));
     await tester.tap(find.text('Wear'));
     await tester.pump();
     expect(worn, isNotNull);
@@ -316,6 +311,28 @@ void main() {
       worn!.garments.map((Garment garment) => garment.id),
       contains('chinos'),
     );
+  });
+
+  testWidgets('displays Saved and Worn states when predicates return true', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(
+        OotdCard(
+          recommendation: recommendation(),
+          outfitContext: const OutfitContext(),
+          isSaved: (_) => true,
+          isWorn: (_) => true,
+          onSave: (_) {},
+          onWear: (_) {},
+        ),
+      ),
+    );
+
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.byIcon(Icons.bookmark_rounded), findsOneWidget);
+    expect(find.text('Worn'), findsOneWidget);
+    expect(find.text('Worn today'), findsOneWidget);
   });
 
   testWidgets('card does not overflow on a narrow phone', (
@@ -331,6 +348,7 @@ void main() {
           outfitContext: const OutfitContext(),
           onRefresh: () {},
           onContextChanged: (_) {},
+          isWorn: (_) => true,
           onSave: (_) {},
           onWear: (_) {},
         ),
@@ -340,5 +358,20 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byTooltip('New look'), findsOneWidget);
+  });
+
+  test('canonical key and default title helpers behave deterministically', () {
+    expect(
+      canonicalOutfitGarmentKey(<String>['b', 'a', 'c', 'a']),
+      'a|b|c',
+    );
+    expect(
+      buildDefaultOotdTitle(bestItems),
+      'White Shirt + Black Pants (+1)',
+    );
+    expect(
+      buildDefaultOotdTitle(differentItems),
+      'Blue Dress + Black Flats',
+    );
   });
 }

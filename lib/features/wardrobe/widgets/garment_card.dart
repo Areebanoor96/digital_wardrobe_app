@@ -1,5 +1,6 @@
 import 'package:digital_wardrobe_app/core/theme/app_radius.dart';
 import 'package:digital_wardrobe_app/core/theme/app_spacing.dart';
+import 'package:digital_wardrobe_app/core/theme/app_typography.dart';
 import 'package:digital_wardrobe_app/data/models/garment.dart';
 import 'package:digital_wardrobe_app/features/wardrobe/utils/garment_metadata_formatter.dart';
 import 'package:digital_wardrobe_app/features/wardrobe/widgets/garment_image.dart';
@@ -148,16 +149,14 @@ class GarmentCard extends StatelessWidget {
                   garment.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleSmall?.copyWith(height: 1.2),
+                  style: AppTypography.cardTitle(context),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   categoryLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall,
+                  style: AppTypography.label(context),
                 ),
                 if (metadata.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 2),
@@ -165,7 +164,7 @@ class GarmentCard extends StatelessWidget {
                     metadata.join(' - '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall,
+                    style: AppTypography.label(context),
                   ),
                 ],
               ],
